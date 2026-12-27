@@ -10,9 +10,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class ScanReceiver : BroadcastReceiver() {
 
@@ -22,25 +19,17 @@ class ScanReceiver : BroadcastReceiver() {
         val rawValue = intent.getStringExtra("raw_value")
             ?: intent.getStringExtra("processed_value")
             ?: return
-        val format = intent.getStringExtra("format") ?: "UNKNOWN"
-        val timestamp = intent.getLongExtra("timestamp", System.currentTimeMillis())
         val scanId = intent.getLongExtra("scan_id", -1L)
 
         try {
-            val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(timestamp))
-            val escapedValue = "\"${rawValue.replace("\"", "\"\"")}\""
-            val row = "$dateStr,$timestamp,$format,$escapedValue\n"
+            val row = "$rawValue\n"
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 appendViaMediaStore(context, "scanned_barcodes.csv", row)
             } else {
                 val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
                 if (!docsDir.exists()) docsDir.mkdirs()
-                val csvFile = File(docsDir, "scanned_barcodes.csv")
-                if (!csvFile.exists()) {
-                    csvFile.writeText("date_time,timestamp,format,value\n")
-                }
-                csvFile.appendText(row)
+                File(docsDir, "scanned_barcodes.csv").appendText(row)
             }
 
             sendResult(context, scanId, true, "Saved to CSV")
@@ -73,15 +62,10 @@ class ScanReceiver : BroadcastReceiver() {
             }
             fileUri = resolver.insert(collection, values)
                 ?: throw IllegalStateException("Could not create $fileName in Documents")
+        }
 
-            resolver.openOutputStream(fileUri!!, "wa")?.use { out ->
-                out.write("date_time,timestamp,format,value\n".toByteArray())
-                out.write(row.toByteArray())
-            }
-        } else {
-            resolver.openOutputStream(fileUri!!, "wa")?.use { out ->
-                out.write(row.toByteArray())
-            }
+        resolver.openOutputStream(fileUri!!, "wa")?.use { out ->
+            out.write(row.toByteArray())
         }
     }
 
