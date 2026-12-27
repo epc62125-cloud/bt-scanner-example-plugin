@@ -22,14 +22,25 @@ class ScanReceiver : BroadcastReceiver() {
         val scanId = intent.getLongExtra("scan_id", -1L)
 
         try {
-            val row = "$rawValue\n"
+            val escapedValue = if (rawValue.contains(",") || rawValue.contains("\"") || rawValue.contains("\n")) {
+                "\"${rawValue.replace("\"", "\"\"")}\""
+            } else {
+                rawValue
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                appendViaMediaStore(context, "scanned_barcodes.csv", row)
+                appendViaMediaStore(context, "scanned_barcodes.csv", escapedValue)
             } else {
                 val docsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
                 if (!docsDir.exists()) docsDir.mkdirs()
-                File(docsDir, "scanned_barcodes.csv").appendText(row)
+                val csvFile = File(docsDir, "scanned_barcodes.csv")
+                val existingLines = if (csvFile.exists()) {
+                    csvFile.readLines().count { it.isNotBlank() }
+                } else {
+                    0
+                }
+                val nextCount = existingLines + 1
+                csvFile.appendText("$nextCount,$escapedValue\n")
             }
 
             sendResult(context, scanId, true, "Saved to CSV")
@@ -38,7 +49,7 @@ class ScanReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun appendViaMediaStore(context: Context, fileName: String, row: String) {
+    private fun appendViaMediaStore(context: Context, fileName: String, escapedValue: String) {
         val resolver = context.contentResolver
         val collection = MediaStore.Files.getContentUri("external")
 
@@ -54,6 +65,7 @@ class ScanReceiver : BroadcastReceiver() {
             }
         }
 
+        var existingLines = 0
         if (fileUri == null) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
@@ -62,7 +74,14 @@ class ScanReceiver : BroadcastReceiver() {
             }
             fileUri = resolver.insert(collection, values)
                 ?: throw IllegalStateException("Could not create $fileName in Documents")
+        } else {
+            resolver.openInputStream(fileUri!!)?.bufferedReader()?.use { reader ->
+                existingLines = reader.lineSequence().count { it.isNotBlank() }
+            }
         }
+
+        val nextCount = existingLines + 1
+        val row = "$nextCount,$escapedValue\n"
 
         resolver.openOutputStream(fileUri!!, "wa")?.use { out ->
             out.write(row.toByteArray())
