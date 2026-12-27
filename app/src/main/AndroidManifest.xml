@@ -38,9 +38,9 @@
                 <action android:name="dev.fabik.bluetoothhid.action.BARCODE_SCANNED" />
             </intent-filter>
             <meta-data android:name="dev.fabik.bluetoothhid.plugin.label"
-                android:value="Example Plugin" />
+                android:value="CSV File Logger" />
             <meta-data android:name="dev.fabik.bluetoothhid.plugin.shortLabel"
-                android:value="Example" />
+                android:value="CSVFL" />
             <meta-data android:name="dev.fabik.bluetoothhid.plugin.author"
                 android:value="The author" />
         </receiver>
